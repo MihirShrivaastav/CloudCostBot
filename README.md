@@ -356,9 +356,6 @@ aws_lambda_permission            EventBridge invoke permission
 ## 👤 Author
 
 **Mihir Srivastava**
-Software Engineer @ Capgemini Engineering (Volvo Client)
-AWS Certified Cloud Practitioner | Azure AI Fundamentals
-
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-mihirshrivastav-blue?logo=linkedin)](https://linkedin.com/in/mihirshrivastav)
 [![GitHub](https://img.shields.io/badge/GitHub-MihirShrivaastav-black?logo=github)](https://github.com/MihirShrivaastav)
 [![LeetCode](https://img.shields.io/badge/LeetCode-mihirsrivastav-orange?logo=leetcode)](https://leetcode.com/u/mihirsrivastav)

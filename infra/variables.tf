@@ -13,11 +13,11 @@ variable "project_name" {
 variable "slack_webhook_url" {
   description = "Slack incoming webhook URL for cost alerts"
   type        = string
-  sensitive   = true
+  sensitive   = true # Marks this as secret — won't show in logs
 }
 
 variable "alert_schedule" {
   description = "EventBridge cron for weekly Slack digest"
   type        = string
-  default     = "cron(0 9 ? * MON *)"
+  default     = "cron(0 9 ? * MON *)" # Every Monday 9 AM UTC
 }
