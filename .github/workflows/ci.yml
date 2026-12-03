@@ -105,6 +105,17 @@ jobs:
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        if: steps.check_secrets.outputs.skip == 'false'
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # lambda.zip is gitignored; main.tf hashes it, so build it first
+      - name: Build Lambda package
+        if: steps.check_secrets.outputs.skip == 'false'
+        run: bash infra/build_lambda.sh
+
       - name: Setup Terraform
         if: steps.check_secrets.outputs.skip == 'false'
         uses: hashicorp/setup-terraform@v3

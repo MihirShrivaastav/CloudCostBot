@@ -9,4 +9,4 @@ infra/lambda.zip
 infra/lambda_package/
 infra/.terraform/
 infra/*.tfstate
-infra/*.tfstate.backupzip lambda.zip lambda_handler.py
+infra/*.tfstate.backup
