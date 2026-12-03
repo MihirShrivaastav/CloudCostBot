@@ -1,6 +1,13 @@
 [theme]
 base = "dark"
-primaryColor = "#4299e1"
-backgroundColor = "#0e1117"
-secondaryBackgroundColor = "#1a1d27"
-textColor = "#ffffff"
+primaryColor = "#338ced"
+backgroundColor = "#0b0b0b"
+secondaryBackgroundColor = "#1c1c1c"
+textColor = "#efefef"
+borderColor = "#262626"
+baseRadius = "0.6rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#141414"
+secondaryBackgroundColor = "#1c1c1c"

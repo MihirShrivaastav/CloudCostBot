@@ -116,34 +116,27 @@ def detect_weekly_anomalies(weekly: pd.DataFrame) -> pd.DataFrame:
     return anomalies.reset_index(drop=True)
 
 
-# ── Daily spike detection ────────────────────────────────────
-def detect_daily_spikes(df: pd.DataFrame) -> pd.DataFrame:
+# ── Daily baseline ───────────────────────────────────────────
+def compute_daily_baseline(df: pd.DataFrame, window: int = 14) -> pd.DataFrame:
     """
-    Detect single-day cost explosions using a rolling z-score.
+    Add a per-service rolling baseline (mean, std) and z-score to every
+    daily row.
 
-    Why daily in addition to weekly?
-    A 3x spike on one day gets diluted in weekly aggregation to ~40%
-    increase — easy to miss. Daily detection catches the exact day,
-    which is what an engineer needs to investigate root cause.
-
-    Uses a 14-day rolling window (shift(1) so today doesn't influence
-    its own baseline). min_periods=5 means we need at least 5 days
-    of history before flagging anything.
+    shift(1) so today doesn't influence its own baseline; min_periods=5
+    means we need at least 5 days of history before scoring anything.
+    Exposed separately so the dashboard can plot the expected band
+    alongside the actual cost.
     """
     df = df.copy().sort_values(["service", "date"]).reset_index(drop=True)
 
     result_parts = []
-
     for service_name in df["service"].unique():
         svc = df[df["service"] == service_name].copy()
         svc = svc.sort_values("date").reset_index(drop=True)
 
-        svc["rolling_mean"] = (
-            svc["cost_usd"].shift(1).rolling(14, min_periods=5).mean()
-        )
-        svc["rolling_std"] = (
-            svc["cost_usd"].shift(1).rolling(14, min_periods=5).std()
-        )
+        history = svc["cost_usd"].shift(1).rolling(window, min_periods=5)
+        svc["rolling_mean"] = history.mean()
+        svc["rolling_std"] = history.std()
         svc["daily_zscore"] = np.where(
             svc["rolling_std"] > 0,
             (svc["cost_usd"] - svc["rolling_mean"]) / svc["rolling_std"],
@@ -152,10 +145,25 @@ def detect_daily_spikes(df: pd.DataFrame) -> pd.DataFrame:
 
         result_parts.append(svc)
 
-    df = pd.concat(result_parts, ignore_index=True)
+    return pd.concat(result_parts, ignore_index=True)
+
+
+# ── Daily spike detection ────────────────────────────────────
+def detect_daily_spikes(
+    df: pd.DataFrame, threshold: float = ZSCORE_THRESHOLD
+) -> pd.DataFrame:
+    """
+    Detect single-day cost explosions using a rolling z-score.
+
+    Why daily in addition to weekly?
+    A 3x spike on one day gets diluted in weekly aggregation to ~40%
+    increase — easy to miss. Daily detection catches the exact day,
+    which is what an engineer needs to investigate root cause.
+    """
+    df = compute_daily_baseline(df)
 
     # Only flag positive spikes above threshold
-    spikes = df[df["daily_zscore"] >= ZSCORE_THRESHOLD].copy()
+    spikes = df[df["daily_zscore"] >= threshold].copy()
     spikes = spikes.reset_index(drop=True)
 
     if spikes.empty:
@@ -173,6 +181,11 @@ def detect_daily_spikes(df: pd.DataFrame) -> pd.DataFrame:
             severities.append("P3")
     spikes["severity"] = severities
 
+    # Cost above the expected baseline — what the spike actually cost you
+    spikes["excess_usd"] = (
+        spikes["cost_usd"] - spikes["rolling_mean"]
+    ).round(2)
+
     # Summary strings
     summaries = []
     for _, row in spikes.iterrows():
@@ -185,13 +198,16 @@ def detect_daily_spikes(df: pd.DataFrame) -> pd.DataFrame:
     spikes["summary"] = summaries
 
     return spikes[
-        ["date", "service", "cost_usd", "daily_zscore",
-         "severity", "summary", "is_anomaly"]
+        ["date", "service", "cost_usd", "rolling_mean", "excess_usd",
+         "daily_zscore", "severity", "summary", "is_anomaly"]
     ].reset_index(drop=True)
 
 
 # ── Master report ────────────────────────────────────────────
-def generate_report(filepath: str = "data/raw_costs.json") -> dict:
+def generate_report(
+    filepath: str = "data/raw_costs.json",
+    zscore_threshold: float = ZSCORE_THRESHOLD,
+) -> dict:
     """
     Runs the full pipeline and returns a structured dict.
     This is the single function Lambda calls.
@@ -200,7 +216,7 @@ def generate_report(filepath: str = "data/raw_costs.json") -> dict:
     df = load_cost_data(filepath)
     weekly = compute_weekly_totals(df)
     weekly_anomalies = detect_weekly_anomalies(weekly)
-    daily_spikes = detect_daily_spikes(df)
+    daily_spikes = detect_daily_spikes(df, zscore_threshold)
 
     total_spend = df["cost_usd"].sum()
     spend_by_service = (
